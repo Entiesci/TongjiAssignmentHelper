@@ -115,6 +115,8 @@
     syncBusy: false,
     externalSyncBusy: false,
     settingsTab: 'accounts',
+    history: [],
+    historyExpanded: false,
     syncPollTimer: null,
     loading: { calendar: true, notices: true, homework: true },
     ui: {
@@ -2375,6 +2377,14 @@
         }
       });
     }
+
+    const historyToggle = $('#toggleHistory');
+    if (historyToggle) {
+      historyToggle.addEventListener('click', () => {
+        state.historyExpanded = !state.historyExpanded;
+        renderHistory();
+      });
+    }
   }
 
   function collectSyncFailures(result) {
@@ -2866,6 +2876,80 @@
     if (status) status.textContent = text;
   }
 
+  function normalizeHistory(entries) {
+    if (!Array.isArray(entries)) return [];
+    return entries
+      .filter((entry) => entry && entry.version)
+      .map((entry) => ({
+        version: String(entry.version),
+        date: String(entry.date || ''),
+        notes: Array.isArray(entry.notes)
+          ? entry.notes.map((note) => String(note)).filter(Boolean)
+          : String(entry.notes || '')
+              .split('\n')
+              .map((line) => line.replace(/^[-·]\s*/, '').trim())
+              .filter(Boolean),
+      }));
+  }
+
+  function mergeHistory(entries) {
+    const incoming = normalizeHistory(entries);
+    if (!incoming.length) return;
+    const map = new Map(state.history.map((item) => [item.version, item]));
+    incoming.forEach((item) => map.set(item.version, item));
+    state.history = [...map.values()].sort((a, b) =>
+      isNewerVersion(a.version, b.version) ? -1 : 1
+    );
+  }
+
+  async function loadChangelog() {
+    try {
+      const response = await fetch('/assets/changelog.json', { cache: 'no-store' });
+      if (response.ok) mergeHistory(await response.json());
+    } catch (error) {
+      /* 忽略：没有历史记录时列表留空 */
+    }
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = $('#historyList');
+    if (!list) return;
+
+    if (!state.history.length) {
+      list.innerHTML = '<p class="settings-muted">暂无版本记录</p>';
+      const toggle = $('#toggleHistory');
+      if (toggle) toggle.hidden = true;
+      return;
+    }
+
+    const limit = state.historyExpanded ? state.history.length : 3;
+    const items = state.history.slice(0, limit);
+
+    list.innerHTML = items
+      .map((item) => {
+        const isCurrent = item.version === APP_VERSION;
+        return `
+          <article class="history-item${isCurrent ? ' is-current' : ''}">
+            <div class="history-head">
+              <span class="history-version">${escapeHTML(item.version)}</span>
+              ${isCurrent ? '<span class="history-tag">当前</span>' : ''}
+              ${item.date ? `<span class="history-date">${escapeHTML(item.date)}</span>` : ''}
+            </div>
+            <ul class="history-notes">
+              ${item.notes.map((note) => `<li>${escapeHTML(note)}</li>`).join('')}
+            </ul>
+          </article>`;
+      })
+      .join('');
+
+    const toggle = $('#toggleHistory');
+    if (toggle) {
+      toggle.hidden = state.history.length <= 3;
+      toggle.textContent = state.historyExpanded ? '收起' : `展开全部（${state.history.length}）`;
+    }
+  }
+
   function setSettingsTab(tab) {
     const next = ['accounts', 'update', 'about'].includes(tab) ? tab : 'accounts';
     state.settingsTab = next;
@@ -2878,6 +2962,8 @@
 
     const version = $('#currentVersion');
     if (version) version.textContent = APP_VERSION;
+
+    if (next === 'update') renderHistory();
   }
 
   async function fetchUpdateManifest(url, timeoutMs = 4000) {
@@ -2914,6 +3000,10 @@
       }
 
       const latest = String(manifest.version || '').trim();
+      if (manifest.history) {
+        mergeHistory(manifest.history);
+        renderHistory();
+      }
       if (!latest) {
         if (manual) setUpdateStatus('检查失败：版本信息为空');
         return null;
@@ -3254,6 +3344,7 @@
   async function init() {
     applyTheme(THEME_TOGGLE_ENABLED ? storedTheme() : 'light');
     bindEvents();
+    loadChangelog();
 
     try {
       await Api.init();

@@ -3427,6 +3427,83 @@ body.drawer-open {
   opacity: 0.85;
 }
 
+.settings-history {
+  max-width: 640px;
+  margin-top: 26px;
+}
+
+.settings-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-history-head .text-btn {
+  font-size: 10px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.history-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.history-item.is-current {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--red) 5%, transparent),
+    transparent 70%
+  );
+}
+
+.history-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.history-version {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.history-tag {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--red);
+  color: var(--paper);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.history-date {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+.history-notes {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.8;
+}
+
+.history-notes li {
+  margin: 2px 0;
+}
+
 .accounts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
