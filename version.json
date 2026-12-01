@@ -1,5 +1,5 @@
 {
-  "version": "ver.0.20",
-  "url": "https://entiesci.github.io/TongjiAssignmentHelper/releases/tongji-hub-setup-ver.0.20.exe",
-  "notes": "本次更新：\n\n- 修复 Educoder 作业同步不完整：现在会同步「课后作业」等全部标签页\n- 课堂实验按关卡完成数判断是否已完成，不再误判为待完成\n- 作业卡片可显示 Educoder 实验进度（如 4/4）\n- 学校通知支持「已读」按钮，已读状态本地缓存，重启后红点不会回来\n- 介绍页标题更新\n"
+  "version": "ver.0.21",
+  "url": "https://entiesci.github.io/TongjiAssignmentHelper/releases/tongji-hub-setup-ver.0.21.exe",
+  "notes": "本次更新：\n\n- 托盘右键菜单直接显示剩余作业和截止时间，点击可打开界面\n- 托盘菜单显示上次同步时间，重启后仍保留\n- 设置页「检查更新」新增历史版本与更新说明，可展开查看\n"
 }
