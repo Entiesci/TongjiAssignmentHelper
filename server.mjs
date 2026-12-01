@@ -117,14 +117,54 @@ try {
 
 let accountLoginBusy = null;
 let oneClickLoginId = null;
+const LAST_SYNC_FILE = path.join(DATA_DIR, 'last-sync.json');
+
 let desktopSyncState = {
   busy: false,
   startedAt: null,
   finishedAt: null,
   ok: null,
   pending: null,
+  pendingItems: [],
+  syncedAt: null,
   message: null,
 };
+
+try {
+  const saved = JSON.parse(fs.readFileSync(LAST_SYNC_FILE, 'utf8'));
+  if (saved && typeof saved === 'object') {
+    desktopSyncState = {
+      ...desktopSyncState,
+      ...saved,
+      busy: false,
+    };
+  }
+} catch (error) {
+  /* 首次运行没有历史记录 */
+}
+
+function persistLastSync(state) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(
+      LAST_SYNC_FILE,
+      JSON.stringify(
+        {
+          ok: state.ok,
+          pending: state.pending,
+          pendingItems: state.pendingItems || [],
+          syncedAt: state.syncedAt || null,
+          message: state.message || null,
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+  } catch (error) {
+    console.warn('[last-sync]', error.message);
+  }
+}
 
 function activeOneClickJob() {
   if (!oneClickLoginId) return null;
@@ -531,6 +571,7 @@ async function runDesktopSync() {
           ok: false,
           pending: 0,
           total: 0,
+          pendingItems: [],
           failures: [...warnings, `${SOURCES[error.source]?.name || error.source}: 未登录`],
           message: '有平台尚未登录，请先在账号配置中登录',
           notices,
@@ -554,6 +595,16 @@ async function runDesktopSync() {
       pending: pending.length,
       total: data.assignments.length,
       pendingTitles: pending.map((assignment) => assignment.title).slice(0, 3),
+      pendingItems: pending
+        .slice()
+        .sort((a, b) => new Date(a.dueAt) - new Date(b.dueAt))
+        .slice(0, 8)
+        .map((assignment) => ({
+          title: assignment.title,
+          dueAt: assignment.dueAt || null,
+          platform: assignment.platform || '',
+          course: assignment.course || '',
+        })),
       failures: [...new Set(failures)],
       notices,
       syncedAt: new Date().toISOString(),
@@ -704,6 +755,8 @@ async function handleApi(req, res, url) {
       finishedAt: null,
       ok: null,
       pending: null,
+      pendingItems: [],
+      syncedAt: null,
       message: null,
     };
 
@@ -715,8 +768,11 @@ async function handleApi(req, res, url) {
         finishedAt: Date.now(),
         ok: result.ok !== false,
         pending: result.pending ?? null,
+        pendingItems: result.pendingItems || [],
+        syncedAt: result.syncedAt || new Date().toISOString(),
         message: result.message || null,
       };
+      persistLastSync(desktopSyncState);
       return json(res, 200, result);
     } catch (error) {
       desktopSyncState = {
@@ -725,6 +781,8 @@ async function handleApi(req, res, url) {
         finishedAt: Date.now(),
         ok: false,
         pending: null,
+        pendingItems: [],
+        syncedAt: null,
         message: error.message || '同步失败',
       };
       return json(res, error.code === 'LOGIN_BUSY' ? 409 : 500, {

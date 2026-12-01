@@ -19,6 +19,10 @@ $script:syncRetryCount = 0
 $script:nodeMissing = $false
 $script:retryTimer = $null
 $script:retryRemaining = 0
+$script:pendingCount = $null
+$script:pendingItems = @()
+$script:syncedAt = $null
+$script:menu = $null
 
 function Write-Log([string]$Message) {
   try {
@@ -297,7 +301,96 @@ function Complete-Sync {
 
   $script:syncRetryCount = 0
   $script:syncIsAuto = $false
+  $script:pendingCount = $pending
+  $script:pendingItems = @($result.pendingItems)
+  $script:syncedAt = $result.syncedAt
+  Update-TrayMenu
   Write-Log ('sync done pending=' + $pending)
+}
+
+function Format-Due($value) {
+  if (-not $value) { return '' }
+  try {
+    $due = [DateTimeOffset]::Parse([string]$value).ToLocalTime().DateTime
+  } catch {
+    return ''
+  }
+  $days = ($due.Date - (Get-Date).Date).Days
+  if ($days -eq 0) { return '今天 ' + $due.ToString('HH:mm') }
+  if ($days -eq 1) { return '明天 ' + $due.ToString('HH:mm') }
+  return $due.ToString('MM-dd HH:mm')
+}
+
+function Format-SyncTime($value) {
+  if (-not $value) { return '—' }
+  try {
+    $time = [DateTimeOffset]::Parse([string]$value).ToLocalTime().DateTime
+  } catch {
+    return '—'
+  }
+  if (($time.Date - (Get-Date).Date).Days -eq 0) { return '今天 ' + $time.ToString('HH:mm') }
+  return $time.ToString('MM-dd HH:mm')
+}
+
+function Update-TrayMenu {
+  $menu = $script:menu
+  if (-not $menu) { return }
+
+  $menu.Items.Clear()
+
+  $header = $menu.Items.Add('同舟 · 校园手账')
+  $header.Enabled = $false
+
+  $count = 0
+  if ($null -ne $script:pendingCount) { $count = [int]$script:pendingCount }
+  if ($count -gt 0) {
+    $label = '剩余 ' + $count + ' 项作业'
+  } elseif ($script:syncedAt) {
+    $label = '作业都写完了'
+  } else {
+    $label = '尚未同步'
+  }
+  $summary = $menu.Items.Add($label)
+  $summary.Enabled = $false
+
+  $items = @($script:pendingItems | Where-Object { $_ })
+  foreach ($item in $items) {
+    $text = [string]$item.title
+    if (-not $text) { continue }
+    $due = Format-Due $item.dueAt
+    if ($due) { $text = $text + ' · ' + $due }
+    if ($text.Length -gt 48) { $text = $text.Substring(0, 47) + '…' }
+    $entry = $menu.Items.Add($text)
+    $entry.add_Click({ Open-Ui })
+  }
+
+  $syncInfo = $menu.Items.Add('上次同步 ' + (Format-SyncTime $script:syncedAt))
+  $syncInfo.Enabled = $false
+
+  $menu.Items.Add('-') | Out-Null
+
+  $open = $menu.Items.Add('打开界面')
+  $open.add_Click({ Open-Ui })
+
+  $script:syncItem = $menu.Items.Add('立即同步作业')
+  $script:syncItem.add_Click({ Start-Sync })
+
+  $menu.Items.Add('-') | Out-Null
+
+  $exit = $menu.Items.Add('退出')
+  $exit.add_Click({ Exit-App })
+}
+
+function Initialize-TrayState {
+  try {
+    $state = Invoke-RestMethod -Uri ($Base + '/api/sync/status') -TimeoutSec 8
+    if ($state) {
+      $script:pendingCount = $state.pending
+      $script:pendingItems = @($state.pendingItems)
+      $script:syncedAt = $state.syncedAt
+    }
+  } catch {}
+  Update-TrayMenu
 }
 
 function Exit-App {
@@ -351,15 +444,9 @@ $notify.Text = '同舟 · 校园手账'
 $notify.Visible = $true
 Write-Log ('tray visible=' + $notify.Visible)
 
-$menu = New-Object System.Windows.Forms.ContextMenuStrip
-$menuOpen = $menu.Items.Add('打开界面')
-$menuOpen.add_Click({ Open-Ui })
-$script:syncItem = $menu.Items.Add('立即同步作业')
-$script:syncItem.add_Click({ Start-Sync })
-$menu.Items.Add('-') | Out-Null
-$menuExit = $menu.Items.Add('退出')
-$menuExit.add_Click({ Exit-App })
-$notify.ContextMenuStrip = $menu
+$script:menu = New-Object System.Windows.Forms.ContextMenuStrip
+Update-TrayMenu
+$notify.ContextMenuStrip = $script:menu
 $notify.add_DoubleClick({ Open-Ui })
 
 $script:syncTimer = New-Object System.Windows.Forms.Timer
@@ -369,6 +456,7 @@ $script:syncTimer.add_Tick({ Complete-Sync })
 $form.add_Shown({
   $form.Hide()
   if (Start-Server) {
+    Initialize-TrayState
     Start-Sync -IsAuto $true
   } elseif (-not $script:nodeMissing) {
     Show-Toast '同舟 · 启动失败' '本地服务未能启动，请查看 desktop\server.err.log'
