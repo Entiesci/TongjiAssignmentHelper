@@ -361,7 +361,16 @@ function Update-TrayMenu {
     if ($due) { $text = $text + ' · ' + $due }
     if ($text.Length -gt 48) { $text = $text.Substring(0, 47) + '…' }
     $entry = $menu.Items.Add($text)
-    $entry.add_Click({ Open-Ui })
+    $entry.Tag = [string]$item.url
+    $entry.add_Click({
+      param($sender, $event)
+      $target = [string]$sender.Tag
+      if ($target) {
+        try { Start-Process $target } catch { Open-Ui }
+      } else {
+        Open-Ui
+      }
+    })
   }
 
   $syncInfo = $menu.Items.Add('上次同步 ' + (Format-SyncTime $script:syncedAt))

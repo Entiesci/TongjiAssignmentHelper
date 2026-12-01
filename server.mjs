@@ -604,6 +604,7 @@ async function runDesktopSync() {
           dueAt: assignment.dueAt || null,
           platform: assignment.platform || '',
           course: assignment.course || '',
+          url: assignment.url || '',
         })),
       failures: [...new Set(failures)],
       notices,
