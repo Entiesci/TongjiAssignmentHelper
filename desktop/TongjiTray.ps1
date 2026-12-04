@@ -332,11 +332,55 @@ function Format-SyncTime($value) {
   return $time.ToString('MM-dd HH:mm')
 }
 
+$script:urgencyIcons = @()
+
+function Get-UrgencyInfo($value) {
+  if (-not $value) {
+    return @{ Level = 'unknown'; Text = '截止时间未知' }
+  }
+  try {
+    $due = [DateTimeOffset]::Parse([string]$value).ToLocalTime().DateTime
+  } catch {
+    return @{ Level = 'unknown'; Text = '截止时间未知' }
+  }
+  $days = ($due.Date - (Get-Date).Date).Days
+  if ($days -lt 0) { return @{ Level = 'overdue'; Text = '已过期' } }
+  if ($days -eq 0) { return @{ Level = 'today'; Text = '今天截止' } }
+  if ($days -le 7) { return @{ Level = 'week'; Text = '7 天内截止' } }
+  return @{ Level = 'later'; Text = '7 天以后截止' }
+}
+
+function New-UrgencyDot([string]$Level) {
+  $color = switch ($Level) {
+    'overdue' { [System.Drawing.Color]::FromArgb(192, 57, 43) }
+    'today' { [System.Drawing.Color]::FromArgb(192, 57, 43) }
+    'week' { [System.Drawing.Color]::FromArgb(224, 168, 0) }
+    'later' { [System.Drawing.Color]::FromArgb(46, 139, 87) }
+    default { [System.Drawing.Color]::FromArgb(150, 150, 150) }
+  }
+
+  $bitmap = New-Object System.Drawing.Bitmap 14, 14
+  $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+  $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $graphics.Clear([System.Drawing.Color]::Transparent)
+  $brush = New-Object System.Drawing.SolidBrush $color
+  $graphics.FillEllipse($brush, 2, 2, 10, 10)
+  $brush.Dispose()
+  $graphics.Dispose()
+
+  $script:urgencyIcons += $bitmap
+  return $bitmap
+}
+
 function Update-TrayMenu {
   $menu = $script:menu
   if (-not $menu) { return }
 
   $menu.Items.Clear()
+  foreach ($icon in $script:urgencyIcons) {
+    try { $icon.Dispose() } catch {}
+  }
+  $script:urgencyIcons = @()
 
   $header = $menu.Items.Add('同舟 · 校园手账')
   $header.Enabled = $false
@@ -361,6 +405,10 @@ function Update-TrayMenu {
     if ($due) { $text = $text + ' · ' + $due }
     if ($text.Length -gt 48) { $text = $text.Substring(0, 47) + '…' }
     $entry = $menu.Items.Add($text)
+    $urgency = Get-UrgencyInfo $item.dueAt
+    $entry.Image = New-UrgencyDot $urgency.Level
+    $entry.ImageScaling = [System.Windows.Forms.ToolStripItemImageScaling]::None
+    $entry.ToolTipText = $urgency.Text
     $entry.Tag = [string]$item.url
     $entry.add_Click({
       param($sender, $event)
