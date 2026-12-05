@@ -1,5 +1,5 @@
 {
-  "version": "ver.0.21",
-  "url": "https://entiesci.github.io/TongjiAssignmentHelper/releases/tongji-hub-setup-ver.0.21.exe",
-  "notes": "本次更新：\n\n- 托盘右键菜单直接显示剩余作业和截止时间，点击可打开界面\n- 托盘菜单显示上次同步时间，重启后仍保留\n- 设置页「检查更新」新增历史版本与更新说明，可展开查看\n"
+  "version": "old",
+  "url": "https://github.com/Entiesci/TongjiAssignmentHelper/releases/tag/old",
+  "notes": "较旧版本存档"
 }
