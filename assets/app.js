@@ -2123,7 +2123,6 @@
         </div>
         <div class="source-actions">
           <button class="btn btn-primary" type="button" data-account-save>保存并登录</button>
-          <button class="btn btn-outline" type="button" data-account-login>仅登录</button>
           <button class="btn btn-ghost" type="button" data-account-manual>手动填写</button>
           ${source.id === 'educoder' ? '<button class="btn btn-ghost" type="button" data-account-scan>扫码登录</button>' : ''}
           ${source.connected ? '<button class="btn btn-ghost" type="button" data-account-disconnect>断开</button>' : ''}
@@ -2136,7 +2135,7 @@
 
   function setAccountLoginBusy(busy) {
     state.loginBusy = Boolean(busy);
-    $$('#accountsList [data-account-save], #accountsList [data-account-login], #accountsList [data-account-scan]').forEach(
+    $$('#accountsList [data-account-save], #accountsList [data-account-scan]').forEach(
       (button) => {
         button.disabled = Boolean(busy);
       }
@@ -2209,32 +2208,6 @@
       setBtnBusy(button, false);
       renderAccountsPage();
       showToast(error.message || '保存或登录失败');
-    } finally {
-      state.loginBusy = false;
-      setAccountLoginBusy(false);
-    }
-  }
-
-  async function loginAccountCard(card, button) {
-    if (state.loginBusy) {
-      showToast('已有登录正在进行，请稍候');
-      return;
-    }
-
-    const id = card.dataset.accountCard;
-    state.loginBusy = true;
-    setAccountLoginBusy(true);
-    setBtnBusy(button, true, '登录中…');
-    try {
-      const result = await Api.loginAccount(id);
-      state.sources = result.sources || state.sources;
-      showToast(result.message || '登录成功');
-      renderAccountsPage();
-      await loadData();
-    } catch (error) {
-      setBtnBusy(button, false);
-      renderAccountsPage();
-      showToast(error.message || '登录失败');
     } finally {
       state.loginBusy = false;
       setAccountLoginBusy(false);
@@ -2420,11 +2393,6 @@
         const save = event.target.closest('[data-account-save]');
         if (save) {
           saveAccountCard(card, save);
-          return;
-        }
-        const login = event.target.closest('[data-account-login]');
-        if (login) {
-          loginAccountCard(card, login);
           return;
         }
         const manual = event.target.closest('[data-account-manual]');
