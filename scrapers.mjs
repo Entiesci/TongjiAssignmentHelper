@@ -468,6 +468,96 @@ export async function scrapeTongjiCalendar(options = {}) {
 }
 
 /* ---------------- 同济大学 · 通知 ---------------- */
+function htmlToParagraphs(html) {
+  const source = String(html || '');
+  if (!source.trim()) return [];
+  const withBreaks = source
+    .replace(/<\s*br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, '\n')
+    .replace(/<\s*li[^>]*>/gi, '· ')
+    .replace(/<[^>]+>/g, '');
+  const named = {
+    nbsp: ' ',
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    ldquo: '\u201c',
+    rdquo: '\u201d',
+    lsquo: '\u2018',
+    rsquo: '\u2019',
+    mdash: '\u2014',
+    ndash: '\u2013',
+    hellip: '\u2026',
+    middot: '\u00b7',
+    times: '\u00d7',
+    laquo: '\u00ab',
+    raquo: '\u00bb',
+    copy: '\u00a9',
+    reg: '\u00ae',
+  };
+
+  return withBreaks
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (match, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&([a-z]+);/gi, (match, name) => {
+      const key = name.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(named, key) ? named[key] : match;
+    })
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length > 0);
+}
+
+export async function fetchTongjiNoticeDetail(options = {}, id) {
+  const { cookie = '', curl = '' } = typeof options === 'string' ? { cookie: options } : options;
+  const base = 'https://1.tongji.edu.cn';
+  let headers = {};
+
+  if (curl) {
+    const parsed = parseCurl(curl);
+    if (parsed) headers = parsed.headers;
+  }
+
+  const response = await request(
+    `${base}/api/commonservice/commonMsgPublish/findCommonMsgPublishById?id=${encodeURIComponent(id)}`,
+    {
+      headers,
+      cookie: curl ? undefined : cookie,
+    }
+  );
+
+  if (looksLikeLogin(response)) {
+    throw new AuthError('tongji', '通知正文需要登录，请先登录统一身份认证。');
+  }
+  if (!response.json) throw new ScrapeError('tongji', '通知正文接口返回了非 JSON 内容。');
+
+  const data = response.json.data;
+  if (!data) throw new ScrapeError('tongji', '没有取到通知正文，可能已被撤回。');
+
+  const attachments = Array.isArray(data.commonAttachmentList)
+    ? data.commonAttachmentList
+        .map((item) => ({
+          name: textOf(item.fileName),
+          path: textOf(item.fileLacation || item.fileLocation),
+        }))
+        .filter((item) => item.name)
+    : [];
+
+  const paragraphs = htmlToParagraphs(data.content);
+
+  return {
+    id: String(data.id || id),
+    title: textOf(data.title),
+    publisher: textOf(data.createUser),
+    publishedAt: toIso(String(data.publishTime || '').replace(/\.\d+$/, '')) || null,
+    paragraphs,
+    attachments,
+    url: `${base}/MessageCenterNew`,
+  };
+}
+
 export async function scrapeTongjiNotices(options = {}) {
   const { cookie = '', curl = '' } = typeof options === 'string' ? { cookie: options } : options;
   const base = 'https://1.tongji.edu.cn';
@@ -519,7 +609,7 @@ export async function scrapeTongjiNotices(options = {}) {
         unread: !pick(item, ['markReadStatus', 'readStatus', 'isRead']),
         pinned: false,
         summary: `学校消息中心 · ${typeName}，点击查看原文。`,
-        content: ['该通知来自学校消息中心，完整正文请点击下方“打开原文”查看。'],
+        content: ['该通知来自学校消息中心，点下方「爬取原文」可以直接取回正文。'],
         attachments: [],
         url: 'https://1.tongji.edu.cn/MessageCenterNew',
         typeName,

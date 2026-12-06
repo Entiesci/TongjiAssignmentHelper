@@ -77,6 +77,9 @@
     request('/api/update/apply', { method: 'POST', body: JSON.stringify(payload) });
   const getUpdateStatus = () => request('/api/update/status');
 
+  const getNoticeContent = (id) =>
+    request(`/api/notices/${encodeURIComponent(id)}/content`);
+
   const markNoticeRead = (id) =>
     request(`/api/notices/${encodeURIComponent(id)}/read`, { method: 'POST' });
 
@@ -108,6 +111,7 @@
     getSyncStatus,
     applyUpdate,
     getUpdateStatus,
+    getNoticeContent,
     markNoticeRead,
     markAllNoticesRead,
     setAssignmentDone,

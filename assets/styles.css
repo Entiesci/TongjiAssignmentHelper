@@ -3504,6 +3504,23 @@ body.drawer-open {
   margin: 2px 0;
 }
 
+.notice-content-sheet {
+  max-height: 56vh;
+  overflow-y: auto;
+}
+
+.notice-content-sheet p {
+  margin: 0 0 10px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.9;
+  word-break: break-word;
+}
+
+.notice-content-sheet p:last-child {
+  margin-bottom: 0;
+}
+
 .accounts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));

@@ -1713,8 +1713,92 @@
       }
       <div class="detail-actions">
         <button class="btn btn-outline" type="button" data-mark-read${notice.unread ? '' : ' disabled'}>已读</button>
-        <button class="btn btn-primary" type="button" data-open-source>打开原文 ${icon('external')}</button>
+        <button class="btn btn-primary" type="button" data-fetch-content>${icon('file')}爬取原文</button>
+        <button class="btn btn-outline" type="button" data-open-source aria-label="在浏览器打开原文">${icon('external')}</button>
       </div>`;
+  }
+
+  function renderNoticeContentSheet(notice, detail) {
+    const paragraphs = Array.isArray(detail.paragraphs) ? detail.paragraphs : [];
+    const body = paragraphs.length
+      ? paragraphs.map((line) => `<p>${escapeHTML(line)}</p>`).join('')
+      : '<p class="settings-muted">这篇通知没有正文内容，可能需要在浏览器中查看。</p>';
+
+    const attachments =
+      Array.isArray(detail.attachments) && detail.attachments.length
+        ? `<div class="detail-attachments">
+             <p class="detail-attachments-label">附件 · ${detail.attachments.length}</p>
+             ${detail.attachments
+               .map(
+                 (file) =>
+                   `<div class="attachment">${icon('file')}<span>${escapeHTML(file.name)}</span></div>`
+               )
+               .join('')}
+           </div>`
+        : '';
+
+    openSheet(`
+      <div class="sheet-head">
+        <div>
+          <p class="kicker">NOTICE CONTENT</p>
+          <h2 class="sheet-title">${escapeHTML(detail.title || notice.title)}</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="关闭">${icon('close')}</button>
+      </div>
+      <div class="sheet-meta">
+        <span>${escapeHTML(detail.publisher || notice.source)}</span>
+        ${
+          detail.publishedAt
+            ? `<span>${escapeHTML(fmtDateTime(detail.publishedAt))}</span>`
+            : ''
+        }
+      </div>
+      <div class="sheet-body notice-content-sheet">${body}${attachments}</div>
+      <div class="sheet-actions">
+        <button class="btn btn-outline" type="button" data-open-source>在浏览器打开</button>
+        <button class="btn btn-primary" type="button" data-close>关闭</button>
+      </div>
+    `);
+  }
+
+  async function fetchNoticeContent(notice, button) {
+    setBtnBusy(button, true, '正在爬取…');
+    openSheet(`
+      <div class="sheet-head">
+        <div>
+          <p class="kicker">NOTICE CONTENT</p>
+          <h2 class="sheet-title">正在爬取原文</h2>
+        </div>
+      </div>
+      <div class="sheet-body notice-content-sheet">
+        <p class="settings-muted">正在从学校消息中心取回正文，请稍候…</p>
+      </div>
+    `);
+
+    try {
+      const detail = await Api.getNoticeContent(notice.id);
+      renderNoticeContentSheet(notice, detail || {});
+    } catch (error) {
+      openSheet(`
+        <div class="sheet-head">
+          <div>
+            <p class="kicker">NOTICE CONTENT</p>
+            <h2 class="sheet-title">没有取到正文</h2>
+          </div>
+          <button class="icon-btn" type="button" data-close aria-label="关闭">${icon('close')}</button>
+        </div>
+        <div class="sheet-body notice-content-sheet">
+          <p class="settings-muted">${escapeHTML(error.message || '爬取失败，请稍后重试。')}</p>
+          <p class="settings-muted">可以点下方按钮在浏览器里打开原文。</p>
+        </div>
+        <div class="sheet-actions">
+          <button class="btn btn-outline" type="button" data-open-source>在浏览器打开</button>
+          <button class="btn btn-primary" type="button" data-close>关闭</button>
+        </div>
+      `);
+    } finally {
+      setBtnBusy(button, false);
+    }
   }
 
   async function openNotice(id) {
@@ -2718,11 +2802,18 @@
     return parts.length ? parts : [text];
   }
 
+  function isVersionLike(value) {
+    return /^\s*v?(er)?[.\-]?\d+(\.\d+)*\s*$/i.test(String(value || ''));
+  }
+
   function isNewerVersion(latest, current) {
+    // 远程清单里的版本号不合法（例如占位文本）时直接忽略，避免误报更新
+    if (!isVersionLike(latest) || !isVersionLike(current)) return false;
+
     const next = versionParts(latest);
     const now = versionParts(current);
     if (typeof next[0] === 'string' || typeof now[0] === 'string') {
-      return String(latest) !== String(current);
+      return false;
     }
 
     const length = Math.max(next.length, now.length);
@@ -3265,6 +3356,9 @@
       if (!notice) return;
       if (event.target.closest('[data-open-source]')) {
         window.open(notice.url, '_blank', 'noopener');
+      }
+      if (event.target.closest('[data-fetch-content]')) {
+        await fetchNoticeContent(notice, event.target.closest('[data-fetch-content]'));
       }
       if (event.target.closest('[data-mark-read]')) {
         if (!notice.unread) return;

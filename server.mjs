@@ -20,6 +20,7 @@ import {
   ScrapeError,
   scrapeTongjiCalendar,
   scrapeTongjiNotices,
+  fetchTongjiNoticeDetail,
   scrapeAll,
 } from './scrapers.mjs';
 import { startLogin, getLoginJob, refreshSnapshot, autoLoginTongji } from './auth-browser.mjs';
@@ -1071,6 +1072,21 @@ async function handleApi(req, res, url) {
       return json(res, 200, { ok: true });
     } catch (error) {
       return json(res, 200, { ok: true });
+    }
+  }
+
+  const noticeContent = pathname.match(/^\/api\/notices\/([^/]+)\/content$/);
+  if (noticeContent && method === 'GET') {
+    if (!hasCreds(session, 'tongji')) return loginRequired(res, 'tongji');
+    try {
+      const detail = await fetchTongjiWithAutoLogin(session, () =>
+        fetchTongjiNoticeDetail(session.creds.tongji, decodeURIComponent(noticeContent[1]))
+      );
+      session.lastError.tongji = null;
+      return json(res, 200, detail);
+    } catch (error) {
+      session.lastError.tongji = error.message;
+      return fail(res, error);
     }
   }
 
