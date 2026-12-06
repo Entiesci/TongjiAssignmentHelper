@@ -1,6 +1,8 @@
 ﻿param(
   [string]$Title = '同舟',
-  [string]$Message = ''
+  [string]$Message = '',
+  [string]$Url = 'http://127.0.0.1:4173/#/homework',
+  [string]$ActionLabel = '打开作业页'
 )
 
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType=WindowsRuntime] | Out-Null
@@ -15,14 +17,14 @@ $textNodes.Item(0).AppendChild($template.CreateTextNode($Title)) | Out-Null
 $textNodes.Item(1).AppendChild($template.CreateTextNode($Message)) | Out-Null
 
 $toastNode = [Windows.Data.Xml.Dom.XmlElement]$template.DocumentElement
-$toastNode.SetAttribute('launch', 'http://127.0.0.1:4173/#/homework')
+$toastNode.SetAttribute('launch', $Url)
 $toastNode.SetAttribute('activationType', 'protocol')
 
 $actions = $template.CreateElement('actions')
 $action = $template.CreateElement('action')
-$action.SetAttribute('content', '打开作业页')
+$action.SetAttribute('content', $ActionLabel)
 $action.SetAttribute('activationType', 'protocol')
-$action.SetAttribute('arguments', 'http://127.0.0.1:4173/#/homework')
+$action.SetAttribute('arguments', $Url)
 $actions.AppendChild($action) | Out-Null
 $toastNode.AppendChild($actions) | Out-Null
 

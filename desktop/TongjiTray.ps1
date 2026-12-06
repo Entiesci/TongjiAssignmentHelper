@@ -47,10 +47,15 @@ function Ensure-ToastIdentity {
   }
 }
 
-function Show-Toast([string]$Title, [string]$Message) {
+function Show-Toast(
+  [string]$Title,
+  [string]$Message,
+  [string]$Url = 'http://127.0.0.1:4173/#/homework',
+  [string]$ActionLabel = '打开作业页'
+) {
   Write-Log ('notify: ' + $Title + ' | ' + $Message)
   try {
-    & $ToastScript -Title $Title -Message $Message
+    & $ToastScript -Title $Title -Message $Message -Url $Url -ActionLabel $ActionLabel
   } catch {
     Write-Log ('toast failed: ' + $_.Exception.Message)
   }
@@ -282,6 +287,13 @@ function Complete-Sync {
     }
     Schedule-SyncRetry $message
     return
+  }
+
+  $noticeInfo = $result.notices
+  if ($noticeInfo -and $noticeInfo.ok -and [int]$noticeInfo.newCount -gt 0) {
+    $noticeTitles = @($noticeInfo.newTitles | Where-Object { $_ })
+    $noticeSuffix = if ($noticeTitles.Count -gt 0) { '：' + (($noticeTitles | Select-Object -First 3) -join '、') } else { '' }
+    Show-Toast '同舟 · 学校通知' ('有 ' + [int]$noticeInfo.newCount + ' 条新通知' + $noticeSuffix) 'http://127.0.0.1:4173/#/notices' '打开通知页'
   }
 
   $pending = [int]$result.pending

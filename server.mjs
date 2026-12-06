@@ -495,6 +495,18 @@ async function syncDesktopNotices() {
   const creds = savedCreds.tongji || {};
   const canAutoLogin = Boolean(creds.autoLogin && creds.username && creds.password);
 
+  let previousIds = new Set();
+  let hadPrevious = false;
+  try {
+    const previous = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'notices.json'), 'utf8'));
+    if (previous && Array.isArray(previous.notices)) {
+      previousIds = new Set(previous.notices.map((notice) => String(notice.id)));
+      hadPrevious = true;
+    }
+  } catch (error) {
+    /* 首次同步没有历史快照 */
+  }
+
   try {
     let data;
     try {
@@ -512,6 +524,13 @@ async function syncDesktopNotices() {
       data = await scrapeTongjiNotices(savedCreds.tongji);
     }
 
+    const notices = Array.isArray(data.notices) ? data.notices : [];
+    const newNotices = hadPrevious
+      ? notices
+          .filter((notice) => !previousIds.has(String(notice.id)))
+          .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
+      : [];
+
     const snapshot = { generatedAt: new Date().toISOString(), ...data };
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(
@@ -522,10 +541,10 @@ async function syncDesktopNotices() {
 
     return {
       ok: true,
-      count: Array.isArray(data.notices) ? data.notices.length : 0,
-      unread: Array.isArray(data.notices)
-        ? data.notices.filter((notice) => notice.unread).length
-        : 0,
+      count: notices.length,
+      unread: notices.filter((notice) => notice.unread).length,
+      newCount: newNotices.length,
+      newTitles: newNotices.map((notice) => notice.title).filter(Boolean).slice(0, 3),
     };
   } catch (error) {
     console.warn('[tongji-notices]', error.message);
