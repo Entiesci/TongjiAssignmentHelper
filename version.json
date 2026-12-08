@@ -1,5 +1,4 @@
-{
+
   "version": "ver.0.22",
   "url": "https://entiesci.github.io/TongjiAssignmentHelper/releases/tongji-hub-setup-ver.0.22.exe",
   "notes": "本次更新：\n\n- 修复安装程序在部分机器上写临时目录被拒、导致安装失败的问题\n- 安装程序改为直接从自身内嵌资源解压，不再写系统临时目录\n- 学校通知支持「爬取原文」，弹窗直接看正文和附件\n- 修复远程版本号异常时误弹「发现新版本」\n- 账号卡片移除「仅登录」按钮\n"
-}
