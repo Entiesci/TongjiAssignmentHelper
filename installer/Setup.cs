@@ -75,56 +75,37 @@ namespace TongjiHubSetup
         {
             Directory.CreateDirectory(target);
 
-            string temp = Path.Combine(Path.GetTempPath(), "tongji-setup-" + Guid.NewGuid().ToString("N") + ".zip");
+            using (Stream source = Program.OpenResource(Program.PayloadResource))
+            {
+                if (source == null) throw new InvalidOperationException("安装包内容缺失。");
+
+                if (!source.CanSeek)
+                {
+                    // 极少数情况下资源流不可定位，才落到临时文件
+                    ExtractViaFile(source, target, progress);
+                    return;
+                }
+
+                using (ZipArchive archive = new ZipArchive(source, ZipArchiveMode.Read))
+                {
+                    ExtractArchive(archive, target, progress);
+                }
+            }
+        }
+
+        private static void ExtractViaFile(Stream source, string target, Action<int, string> progress)
+        {
+            string temp = Path.Combine(target, ".setup-payload-" + Guid.NewGuid().ToString("N") + ".zip");
             try
             {
-                using (Stream source = Program.OpenResource(Program.PayloadResource))
+                using (FileStream file = File.Create(temp))
                 {
-                    if (source == null) throw new InvalidOperationException("安装包内容缺失。");
-                    using (FileStream file = File.Create(temp))
-                    {
-                        source.CopyTo(file);
-                    }
+                    source.CopyTo(file);
                 }
 
                 using (ZipArchive archive = ZipFile.OpenRead(temp))
                 {
-                    int total = archive.Entries.Count;
-                    int index = 0;
-                    string root = Path.GetFullPath(target);
-                    if (!root.EndsWith(Path.DirectorySeparatorChar.ToString()))
-                    {
-                        root += Path.DirectorySeparatorChar;
-                    }
-
-                    foreach (ZipArchiveEntry entry in archive.Entries)
-                    {
-                        index++;
-                        string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
-                        string destination = Path.GetFullPath(Path.Combine(root, relative));
-
-                        if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                        {
-                            continue;
-                        }
-
-                        if (entry.Name.Length == 0)
-                        {
-                            Directory.CreateDirectory(destination);
-                        }
-                        else
-                        {
-                            string folder = Path.GetDirectoryName(destination);
-                            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-                            ExtractWithRetry(entry, destination);
-                        }
-
-                        if (progress != null)
-                        {
-                            int percent = (int)(index * 100L / Math.Max(1, total));
-                            progress(percent, entry.FullName);
-                        }
-                    }
+                    ExtractArchive(archive, target, progress);
                 }
             }
             finally
@@ -135,6 +116,46 @@ namespace TongjiHubSetup
                 }
                 catch
                 {
+                }
+            }
+        }
+
+        private static void ExtractArchive(ZipArchive archive, string target, Action<int, string> progress)
+        {
+            int total = archive.Entries.Count;
+            int index = 0;
+            string root = Path.GetFullPath(target);
+            if (!root.EndsWith(Path.DirectorySeparatorChar.ToString()))
+            {
+                root += Path.DirectorySeparatorChar;
+            }
+
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                index++;
+                string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+                string destination = Path.GetFullPath(Path.Combine(root, relative));
+
+                if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (entry.Name.Length == 0)
+                {
+                    Directory.CreateDirectory(destination);
+                }
+                else
+                {
+                    string folder = Path.GetDirectoryName(destination);
+                    if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+                    ExtractWithRetry(entry, destination);
+                }
+
+                if (progress != null)
+                {
+                    int percent = (int)(index * 100L / Math.Max(1, total));
+                    progress(percent, entry.FullName);
                 }
             }
         }
