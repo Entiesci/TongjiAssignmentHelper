@@ -12,7 +12,7 @@ namespace TongjiHubSetup
 {
     internal static class Program
     {
-        public const string AppVersion = "ver.0.21";
+        public const string AppVersion = "ver.0.22";
         public const string PayloadResource = "TongjiHub.Payload";
         public const string LogoResource = "TongjiHub.Logo";
 
@@ -79,43 +79,16 @@ namespace TongjiHubSetup
             {
                 if (source == null) throw new InvalidOperationException("安装包内容缺失。");
 
-                if (!source.CanSeek)
+                // 内嵌资源流不一定可定位，先读进内存再解压，避免依赖磁盘临时文件
+                using (MemoryStream buffer = new MemoryStream())
                 {
-                    // 极少数情况下资源流不可定位，才落到临时文件
-                    ExtractViaFile(source, target, progress);
-                    return;
-                }
+                    source.CopyTo(buffer);
+                    buffer.Position = 0;
 
-                using (ZipArchive archive = new ZipArchive(source, ZipArchiveMode.Read))
-                {
-                    ExtractArchive(archive, target, progress);
-                }
-            }
-        }
-
-        private static void ExtractViaFile(Stream source, string target, Action<int, string> progress)
-        {
-            string temp = Path.Combine(target, ".setup-payload-" + Guid.NewGuid().ToString("N") + ".zip");
-            try
-            {
-                using (FileStream file = File.Create(temp))
-                {
-                    source.CopyTo(file);
-                }
-
-                using (ZipArchive archive = ZipFile.OpenRead(temp))
-                {
-                    ExtractArchive(archive, target, progress);
-                }
-            }
-            finally
-            {
-                try
-                {
-                    if (File.Exists(temp)) File.Delete(temp);
-                }
-                catch
-                {
+                    using (ZipArchive archive = new ZipArchive(buffer, ZipArchiveMode.Read))
+                    {
+                        ExtractArchive(archive, target, progress);
+                    }
                 }
             }
         }
