@@ -188,10 +188,15 @@ function Start-Server {
 function Open-Ui {
   Write-Log 'open UI'
   try {
-    Start-Process -FilePath 'cmd.exe' `
-      -ArgumentList '/c start "" "http://127.0.0.1:4173"' -WindowStyle Hidden
+    # 交给系统 shell 处理，跟随「默认应用」设置，不写死浏览器
+    Start-Process -FilePath 'http://127.0.0.1:4173'
   } catch {
-    Write-Log ('open UI failed: ' + $_.Exception.Message)
+    try {
+      Start-Process -FilePath 'cmd.exe' `
+        -ArgumentList '/c start "" "http://127.0.0.1:4173"' -WindowStyle Hidden
+    } catch {
+      Write-Log ('open UI failed: ' + $_.Exception.Message)
+    }
   }
 }
 
