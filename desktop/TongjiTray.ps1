@@ -340,7 +340,18 @@ function Format-SyncTime($value) {
   } catch {
     return '—'
   }
-  if (($time.Date - (Get-Date).Date).Days -eq 0) { return '今天 ' + $time.ToString('HH:mm') }
+
+  $now = Get-Date
+  $minutes = [math]::Floor(($now - $time).TotalMinutes)
+  if ($minutes -lt 1) { return '刚刚' }
+  if ($minutes -lt 60) { return ([int]$minutes).ToString() + ' 分钟前' }
+
+  $hours = [math]::Floor($minutes / 60)
+  if ($hours -lt 24) { return ([int]$hours).ToString() + ' 小时前' }
+
+  $days = ($now.Date - $time.Date).Days
+  if ($days -eq 1) { return '昨天 ' + $time.ToString('HH:mm') }
+  if ($days -lt 7) { return $days.ToString() + ' 天前' }
   return $time.ToString('MM-dd HH:mm')
 }
 
