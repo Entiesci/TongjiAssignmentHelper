@@ -2935,21 +2935,26 @@ body.drawer-open {
 .hw-filter {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: -4px 0 14px;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 6px;
+  padding: 0;
 }
 
 .hw-filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
+  gap: 6px;
+  height: 26px;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 10px;
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
@@ -2968,8 +2973,14 @@ body.drawer-open {
 
 .hw-filter-chip.is-active {
   border-color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--ink);
+  font-weight: 600;
+}
+
+.hw-filter-chip:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
 }
 
 .hw-section-empty {
