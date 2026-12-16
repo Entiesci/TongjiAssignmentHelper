@@ -126,6 +126,7 @@
       unreadOnly: false,
       activeNotice: null,
       detailOpen: false,
+      doneFilter: 'all',
     },
   };
 
@@ -1917,13 +1918,44 @@
       return;
     }
 
+    const doneFiltered =
+      state.ui.doneFilter === 'all'
+        ? done
+        : done.filter((item) => item.platform === state.ui.doneFilter);
+
+    const doneCounts = done.reduce((acc, item) => {
+      acc[item.platform] = (acc[item.platform] || 0) + 1;
+      return acc;
+    }, {});
+
+    const doneChips = done.length
+      ? `<div class="hw-filter" data-done-filter>
+           <button class="hw-filter-chip${state.ui.doneFilter === 'all' ? ' is-active' : ''}" type="button" data-platform="all">全部 ${done.length}</button>
+           ${['ketangpai', 'educoder', 'canvas']
+             .filter((id) => doneCounts[id])
+             .map((id) => {
+               const meta = PLATFORM_META[id] || { short: '·', color: 'var(--muted)' };
+               const name = (state.platforms.find((p) => p.id === id) || {}).name || id;
+               return `<button class="hw-filter-chip${state.ui.doneFilter === id ? ' is-active' : ''}" type="button" data-platform="${id}" style="--brand:${meta.color}"><i></i>${escapeHTML(name)} ${doneCounts[id]}</button>`;
+             })
+             .join('')}
+         </div>`
+      : '';
+
     const sections = [
       { key: 'overdue', title: '已逾期', items: overdue, overdue: true },
       { key: 'today', title: '今天', items: today },
       { key: 'week', title: '未来 7 天', items: thisWeek },
       { key: 'later', title: '更晚', items: later },
-      { key: 'done', title: '已完成', items: done.slice().sort((a, b) => new Date(b.dueAt) - new Date(a.dueAt)) },
-    ].filter((section) => section.items.length);
+      {
+        key: 'done',
+        title: '已完成',
+        items: doneFiltered.slice().sort((a, b) => new Date(b.dueAt) - new Date(a.dueAt)),
+        extra: doneChips,
+        emptyNote:
+          done.length && !doneFiltered.length ? '这个来源还没有已完成的作业' : '',
+      },
+    ].filter((section) => section.items.length || section.emptyNote);
 
     $('#hwList').innerHTML = sections
       .map((section) => {
@@ -1936,13 +1968,17 @@
           )
           .map((assignment) => homeworkRow(assignment, section.key))
           .join('');
+        const body = section.items.length
+          ? rows
+          : `<p class="hw-section-empty">${escapeHTML(section.emptyNote || '')}</p>`;
         return `
           <section class="hw-section${section.overdue ? ' is-overdue' : ''}">
             <div class="hw-section-head">
               <h2>${section.title}</h2>
               <span>${String(section.items.length).padStart(2, '0')} ITEMS</span>
             </div>
-            ${rows}
+            ${section.extra || ''}
+            ${body}
           </section>`;
       })
       .join('');
@@ -3384,6 +3420,13 @@
     $('#syncBtn').addEventListener('click', syncHomework);
 
     $('#hwList').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-done-filter] [data-platform]');
+      if (chip) {
+        state.ui.doneFilter = chip.dataset.platform || 'all';
+        renderHomework();
+        return;
+      }
+
       const check = event.target.closest('[data-check]');
       if (check) {
         event.stopPropagation();
