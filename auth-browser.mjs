@@ -632,6 +632,8 @@ function mapCanvasAssignments(course, assignments) {
       type: /quiz/i.test(assignment.submission_types?.[0] || '') ? '测验' : '作业',
       priority: 'normal',
       points: assignment.points_possible != null ? `${assignment.points_possible} 分` : '',
+      pointsPossible:
+        assignment.points_possible != null ? Number(assignment.points_possible) : null,
       url:
         assignment.html_url ||
         `https://canvas.tongji.edu.cn/courses/${course.id}/assignments/${assignment.id}`,

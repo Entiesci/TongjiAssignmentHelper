@@ -717,6 +717,8 @@ export async function scrapeCanvas({
           type: /quiz/i.test(assignment.submission_types?.[0] || '') ? '测验' : '作业',
           priority: 'normal',
           points: assignment.points_possible != null ? `${assignment.points_possible} 分` : '',
+          pointsPossible:
+            assignment.points_possible != null ? Number(assignment.points_possible) : null,
           url: assignment.html_url || `${base}/courses/${course.id}/assignments/${assignment.id}`,
         });
       });

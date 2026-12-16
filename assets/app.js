@@ -1950,7 +1950,39 @@
     updateBadges();
   }
 
+  function fullScoreOf(item) {
+    const numeric = Number(item.pointsPossible);
+    if (Number.isFinite(numeric) && numeric > 0) return numeric;
+    const parsed = Number(String(item.points || '').replace(/[^0-9.]/g, ''));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  function physicsAccuracy() {
+    const graded = [];
+    for (const item of state.assignments) {
+      if (item.platform !== 'canvas') continue;
+      if (!/物理/.test(item.course || '')) continue;
+      if (item.score == null) continue;
+      const full = fullScoreOf(item);
+      if (!full) continue;
+      graded.push({ score: Number(item.score), full });
+    }
+
+    if (!graded.length) return { percent: null, count: 0 };
+
+    const sum = graded.reduce(
+      (acc, item) => acc + Math.min(1, Math.max(0, item.score / item.full)),
+      0
+    );
+
+    return {
+      percent: Math.round((sum / graded.length) * 100),
+      count: graded.length,
+    };
+  }
+
   function renderStats({ pending, overdue, thisWeek, percent, done, total }) {
+    const accuracy = physicsAccuracy();
     $('#hwStats').innerHTML = `
       <div class="stat">
         <span class="stat-num">${pending.length}</span>
@@ -1971,6 +2003,13 @@
         <span class="stat-num">${percent}%</span>
         <span class="stat-label">完成率</span>
         <span class="stat-note">已完成 ${done.length} / ${total} 项</span>
+      </div>
+      <div class="stat is-score">
+        <span class="stat-num">${accuracy.percent == null ? '—' : `${accuracy.percent}%`}</span>
+        <span class="stat-label">物理正确率</span>
+        <span class="stat-note">${
+          accuracy.count ? `${accuracy.count} 项已批阅的平均值` : '暂无已批阅作业'
+        }</span>
       </div>`;
   }
 

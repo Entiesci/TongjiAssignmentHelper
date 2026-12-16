@@ -2638,7 +2638,7 @@ body.drawer-open {
 
 .stat-strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   border-top: 1px solid var(--line-strong);
   border-bottom: 1px solid var(--line-strong);
   margin-bottom: 24px;
@@ -2685,6 +2685,10 @@ body.drawer-open {
 
 .stat.is-done .stat-num {
   color: var(--blue);
+}
+
+.stat.is-score .stat-num {
+  color: var(--green);
 }
 
 .platform-strip {
