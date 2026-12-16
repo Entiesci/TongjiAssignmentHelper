@@ -2119,7 +2119,13 @@
             ${icon('clock')}
             ${windowHtml}
             ${assignment.priority === 'high' && !isDone ? '<span class="hw-priority">优先</span>' : ''}
-            ${assignment.status === 'graded' && assignment.score != null ? `<span class="hw-score">得分 ${assignment.score}</span>` : ''}
+            ${
+              assignment.score != null
+                ? `<span class="hw-score">得分 ${escapeHTML(String(assignment.score))}${
+                    fullScoreOf(assignment) ? ` / ${fullScoreOf(assignment)}` : ''
+                  }</span>`
+                : ''
+            }
           </div>
         </div>
         <div class="hw-side">
