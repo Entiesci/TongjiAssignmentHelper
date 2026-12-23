@@ -454,7 +454,9 @@ namespace TongjiHubSetup
                     try
                     {
                         SafeInvoke(delegate { _status.Text = "正在创建快捷方式…"; });
-                        shortcutErrors = CreateShortcuts(target, autostart);
+                        // WScript.Shell 是 STA COM 对象，放到界面线程上创建，避免后台线程调 COM 失败
+                        shortcutErrors = (List<string>)Invoke(
+                            new Func<List<string>>(delegate { return CreateShortcuts(target, autostart); }));
                     }
                     catch (Exception ex)
                     {
