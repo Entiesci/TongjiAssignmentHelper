@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -447,16 +448,17 @@ namespace TongjiHubSetup
                     error = ex.Message;
                 }
 
+                List<string> shortcutErrors = new List<string>();
                 if (error == null)
                 {
                     try
                     {
                         SafeInvoke(delegate { _status.Text = "正在创建快捷方式…"; });
-                        CreateShortcuts(target, autostart);
+                        shortcutErrors = CreateShortcuts(target, autostart);
                     }
                     catch (Exception ex)
                     {
-                        error = "创建快捷方式失败：" + ex.Message;
+                        shortcutErrors.Add(ex.Message);
                     }
                 }
 
@@ -479,6 +481,18 @@ namespace TongjiHubSetup
                     _progress.Value = 100;
                     _status.Text = "安装完成";
                     _headline.Text = "同舟已安装到：" + target;
+
+                    if (shortcutErrors.Count > 0)
+                    {
+                        MessageBox.Show(
+                            this,
+                            "文件已安装完成，但部分快捷方式没有创建成功：" + Environment.NewLine +
+                                string.Join(Environment.NewLine, shortcutErrors.ToArray()) + Environment.NewLine + Environment.NewLine +
+                                "不影响使用，可以手动双击安装目录里的「启动同舟.vbs」启动。",
+                            "同舟",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                    }
                     _install.Text = "完成";
                     _cancel.Visible = false;
                     _pathBox.Enabled = false;
@@ -597,8 +611,10 @@ namespace TongjiHubSetup
             }
         }
 
-        private static void CreateShortcuts(string target, bool autostart)
+        private static List<string> CreateShortcuts(string target, bool autostart)
         {
+            List<string> errors = new List<string>();
+
             string wscript = Path.Combine(Environment.SystemDirectory, "wscript.exe");
             string launcher = Path.Combine(Path.Combine(target, "desktop"), "start-tray.vbs");
             if (!File.Exists(launcher))
@@ -609,17 +625,24 @@ namespace TongjiHubSetup
             string arguments = "\"" + launcher + "\"";
 
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            CreateShortcut(Path.Combine(desktop, "同舟.lnk"), wscript, arguments, target, iconPath, "同舟 · 校园手账");
+            TryCreateShortcut(errors, "桌面快捷方式", Path.Combine(desktop, "同舟.lnk"), wscript, arguments, target, iconPath, "同舟 · 校园手账");
 
             string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
             string menuFolder = Path.Combine(programs, "同舟");
-            Directory.CreateDirectory(menuFolder);
-            CreateShortcut(Path.Combine(menuFolder, "同舟.lnk"), wscript, arguments, target, iconPath, "同舟 · 校园手账");
+            try
+            {
+                Directory.CreateDirectory(menuFolder);
+                TryCreateShortcut(errors, "开始菜单快捷方式", Path.Combine(menuFolder, "同舟.lnk"), wscript, arguments, target, iconPath, "同舟 · 校园手账");
+            }
+            catch (Exception ex)
+            {
+                errors.Add("开始菜单目录：" + InnerMessage(ex));
+            }
 
             string startupLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "TongjiHub.lnk");
             if (autostart)
             {
-                CreateShortcut(startupLink, wscript, arguments, target, iconPath, "同舟 · 开机启动");
+                TryCreateShortcut(errors, "开机启动快捷方式", startupLink, wscript, arguments, target, iconPath, "同舟 · 开机启动");
             }
             else if (File.Exists(startupLink))
             {
@@ -627,16 +650,55 @@ namespace TongjiHubSetup
                 {
                     File.Delete(startupLink);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    errors.Add("取消开机启动：" + InnerMessage(ex));
                 }
             }
+
+            return errors;
+        }
+
+        private static void TryCreateShortcut(
+            List<string> errors,
+            string label,
+            string linkPath,
+            string targetPath,
+            string arguments,
+            string workingDirectory,
+            string iconPath,
+            string description)
+        {
+            try
+            {
+                CreateShortcut(linkPath, targetPath, arguments, workingDirectory, iconPath, description);
+            }
+            catch (Exception ex)
+            {
+                errors.Add(label + "：" + InnerMessage(ex));
+            }
+        }
+
+        private static string InnerMessage(Exception error)
+        {
+            Exception current = error;
+            while (current.InnerException != null) current = current.InnerException;
+            return current.Message;
         }
 
         private static void CreateShortcut(string linkPath, string targetPath, string arguments, string workingDirectory, string iconPath, string description)
         {
             Type shellType = Type.GetTypeFromProgID("WScript.Shell");
             if (shellType == null) throw new InvalidOperationException("无法创建快捷方式。");
+
+            try
+            {
+                if (File.Exists(linkPath)) File.Delete(linkPath);
+            }
+            catch
+            {
+                // 旧快捷方式删不掉时继续尝试覆盖
+            }
 
             object shell = Activator.CreateInstance(shellType);
             object link = shellType.InvokeMember(
@@ -655,7 +717,16 @@ namespace TongjiHubSetup
                 linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { iconPath });
             }
             linkType.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { description });
-            linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+            try
+            {
+                linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+            }
+            catch (TargetInvocationException ex)
+            {
+                throw new InvalidOperationException(
+                    ex.InnerException != null ? ex.InnerException.Message : ex.Message,
+                    ex);
+            }
         }
 
         private static void LaunchApp(string target)
