@@ -303,8 +303,19 @@ function Complete-Sync {
 
   $pending = [int]$result.pending
   if ($pending -gt 0) {
-    $titles = @($result.pendingTitles | Where-Object { $_ })
-    $suffix = if ($titles.Count -gt 0) { '：' + (($titles | Select-Object -First 3) -join '、') } else { '' }
+    $items = @($result.pendingItems | Where-Object { $_ -and $_.title })
+    if ($items.Count -gt 0) {
+      $parts = @()
+      foreach ($item in ($items | Select-Object -First 3)) {
+        $left = Format-DueLeft $item.dueAt
+        if ($left) { $parts += ([string]$item.title + '（' + $left + '）') }
+        else { $parts += [string]$item.title }
+      }
+      $suffix = '：' + ($parts -join '、')
+    } else {
+      $titles = @($result.pendingTitles | Where-Object { $_ })
+      $suffix = if ($titles.Count -gt 0) { '：' + (($titles | Select-Object -First 3) -join '、') } else { '' }
+    }
     Show-Toast '同舟 · 作业提醒' ('还有 ' + $pending + ' 项作业没写' + $suffix)
   } else {
     Show-Toast '同舟 · 作业提醒' '作业都写完了'
@@ -336,6 +347,20 @@ function Format-Due($value) {
   if ($days -eq 0) { return '今天 ' + $due.ToString('HH:mm') }
   if ($days -eq 1) { return '明天 ' + $due.ToString('HH:mm') }
   return $due.ToString('MM-dd HH:mm')
+}
+
+function Format-DueLeft($value) {
+  if (-not $value) { return '' }
+  try {
+    $due = [DateTimeOffset]::Parse([string]$value).ToLocalTime().DateTime
+  } catch {
+    return ''
+  }
+  $days = ($due.Date - (Get-Date).Date).Days
+  if ($days -lt 0) { return '已过期 ' + ([math]::Abs($days)).ToString() + ' 天' }
+  if ($days -eq 0) { return '今天截止' }
+  if ($days -eq 1) { return '明天截止' }
+  return '还剩 ' + $days.ToString() + ' 天'
 }
 
 function Format-SyncTime($value) {
